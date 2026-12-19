@@ -82,18 +82,68 @@ def richToHtml(richMessage: RichMessage) -> str | None:
 
     result = []
     for block in richMessage.blocks:
-        if isinstance(block, RichBlockParagraph):
-            result.append(encodeParagraph(block.text))
+        match block:
+            case RichBlockParagraph():
+                result.append(encodeParagraph(block.text))
+            case RichBlockDetails():
+                pass
 
-def formattingToHtml(block) -> str | None:
-    if not isinstance(block, list): return None
-    if len(block) == 0: return None
+def encodePhoto(block: RichBlockPhoto) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<img src='tg://photo?id={block.photo[-1].file_id}'>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
 
+def encodeVideo(block: RichBlockVideo) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<video src='tg://video?id={block.video.file_id}'></video>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+
+def encodeAudio(block: RichBlockAudio) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<audio src='tg://audio?id={block.audio.file_id}'></audio>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+
+def encodeDocument(block: RichBlockDocument) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<tg-document src='tg://document?id={block.document.file_id}'></tg-document>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+
+def encodeBlockCaption(block: RichBlockCaption | None) -> str | None:
+    if block is None: return ""
+    return "<figcaption>" + encodeParagraph(block.text) + (("<cite>" + encodeParagraph(block.credit) + "</cite>") if block.credit is not None else '') + "</figcaption>"
+
+def encodeBlocks(blocks) -> str:
     result = []
-    for blocktype in block:
-        if isinstance(blocktype, RichTextBold):
-            localResult = []
-            result.append("<b>" + "</b>")
+    for block in blocks:
+        match block:
+            case RichBlockParagraph():
+                result.append("<p>" + encodeParagraph(block.text) + "</p>")
+            case RichBlockDetails():
+                result.append(f"<details{' open' if block.is_open else ''}>" + "<summary>" + encodeParagraph(block.summary) + "</summary>" + encodeBlocks(block.blocks) + "</details>")
+            case RichBlockSectionHeading():
+                result.append(f"<h{block.size}>" + encodeParagraph(block.text) + f"</h{block.size}>")
+            case RichBlockDivider():
+                result.append("<hr/>")
+            case RichBlockBlockQuotation():
+                result.append(f"<blockquote>" + encodeBlocks(block.blocks) + ("" if block.credit is None else ("<cite>" + encodeParagraph(block.credit) + "</cite>")) + "</blockquote>")
+            case RichBlockExpandableBlockQuotation():
+                result.append(f"<blockquote expandable>" + encodeBlocks(block.blocks) + ("" if block.credit is None else ("<cite>" + encodeParagraph(block.credit) + "</cite>")) + "</blockquote>")
+            case RichBlockMathematicalExpression():
+                result.append("<tg-math-block>" + block.expression + "</tg-math-block>")
+            case RichBlockTable():
+                cellRows = []
+                for row in block.cells:
+                    cells = []
+                    for cell in row:
+                        cells.append(f"<t{'d' if not cell.is_header else 'h'}{f' colspan="{cell.colspan}"' if cell.colspan is not None else ''}{f' rowspan="{cell.rowspan}"' if cell.rowspan is not None else ''}{f' valign="{cell.valign}"' if cell.valign is not None else ''}{f' align="{cell.align}"' if cell.align is not None else ''}>" + encodeParagraph(cell.text) + f"</t{'d' if not cell.is_header else 'h'}>")
+                    cellRows.append("<tr>" + " ".join(cells) + "</tr>")
+                result.append(f"<table{' compact' if block.is_compact else ''}{' bordered' if block.is_bordered else ''}{' striped' if block.is_striped else ''}>\n" + "\n".join(cellRows) + "</table>")
+            case RichBlockAnchor():
+                result.append(f"<a name='{block.name}'></a>")
+            case RichBlockList():
+                listType, typeEdited = None, False
+                items = []
+                for sourceItem in block.items:
+                    if not typeEdited:
+                        listType = "ol" if sourceItem.type is not None else "ul"
+                        typeEdited = True
+                    items.append("<li>" + (f"<input type='checkbox'{' checked' if sourceItem.is_checked else ''}" if sourceItem.has_checkbox else '') + encodeBlocks(sourceItem.blocks) + "</li>")
+                result.append(f"<{listType}>" + "\n".join(items) + f"</{listType}>")
+            case _:
+                pass
+    return "\n".join(result)
 
 def encodeParagraph(blocks) -> str | None:
     if not isinstance(blocks, list): blocks = [blocks]
@@ -154,7 +204,7 @@ def encodeParagraph(blocks) -> str | None:
                         stopEncoding = True
                     else: currentBlock = currentBlock.text
                 case RichTextMathematicalExpression():
-                    localResult = localResult.replace("{text}", currentBlock.expression)
+                    localResult = localResult.replace("{text}", "<tg-math>" + currentBlock.expression + "</tg-math>")
                     stopEncoding = True
                 case RichTextMention():
                     localResult = localResult.replace("{text}", currentBlock.username)
@@ -231,5 +281,7 @@ def encodeParagraph(blocks) -> str | None:
                 case str():
                     localResult = localResult.replace("{text}", html.quote(currentBlock))
                     stopEncoding = True
-        result.append(localResult.replace("{text}", html.quote(currentBlock)))
+                case _:
+                    stopEncoding = True
+        result.append(localResult)
     return "".join(result)
