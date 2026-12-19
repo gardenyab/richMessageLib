@@ -1,4 +1,4 @@
-from richMessage.richToMessage import *
+from richMessageLib.richToMessage import *
 
 block = [RichTextUrl(type='url', text=RichTextSpoiler(type='spoiler', text=RichTextBold(type='bold', text=RichTextMarked(type='marked', text=RichTextSubscript(type='subscript', text=RichTextItalic(type='italic', text=RichTextUnderline(type='underline', text=RichTextStrikethrough(type='strikethrough', text='asdasdas'))))))), url='https://google.com/'), ' ', RichTextUrl(type='url', text=RichTextSpoiler(type='spoiler', text=RichTextSuperscript(type='superscript', text=RichTextBold(type='bold', text=RichTextMarked(type='marked', text=RichTextItalic(type='italic', text=RichTextUnderline(type='underline', text=RichTextStrikethrough(type='strikethrough', text='test2'))))))), url='https://google.com/')]
 print(encodeParagraph(block))

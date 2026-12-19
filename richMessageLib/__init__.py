@@ -1,0 +1,1 @@
+from richMessageLib.richToMessage import encodeParagraph
