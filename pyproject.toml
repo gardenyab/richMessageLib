@@ -1,0 +1,6 @@
+[project]
+name = "richMessagelib"
+version = "0.1.0"
+dependencies = [
+    "aiogram"
+]
