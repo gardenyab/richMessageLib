@@ -100,6 +100,9 @@ def encodeAudio(block: RichBlockAudio) -> str | None:
 def encodeDocument(block: RichBlockDocument) -> str | None:
     return ("<figure>" if block.caption is not None else "") + f"<tg-document src='tg://document?id={block.document.file_id}'></tg-document>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
 
+def encodeVoiceNote(block: RichBlockVoiceNote) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<audio src='tg://audio?id={block.voice_note.file_id}'></audio>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+
 def encodeBlockCaption(block: RichBlockCaption | None) -> str | None:
     if block is None: return ""
     return "<figcaption>" + encodeParagraph(block.text) + (("<cite>" + encodeParagraph(block.credit) + "</cite>") if block.credit is not None else '') + "</figcaption>"
@@ -141,6 +144,16 @@ def encodeBlocks(blocks) -> str:
                         typeEdited = True
                     items.append("<li>" + (f"<input type='checkbox'{' checked' if sourceItem.is_checked else ''}" if sourceItem.has_checkbox else '') + encodeBlocks(sourceItem.blocks) + "</li>")
                 result.append(f"<{listType}>" + "\n".join(items) + f"</{listType}>")
+            case RichBlockPhoto():
+                result.append(encodePhoto(block))
+            case RichBlockVideo():
+                result.append(encodeVideo(block))
+            case RichBlockAudio():
+                result.append(encodeAudio(block))
+            case RichBlockDocument():
+                result.append(encodeDocument(block))
+            case RichBlockVoiceNote():
+                result.append(encodeVoiceNote(block))
             case _:
                 pass
     return "\n".join(result)
