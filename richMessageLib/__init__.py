@@ -41,19 +41,31 @@ _RICH_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CODE_BLOCK_RE = re.compile(
+    r"<(pre|code)(?:\s[^>]*)?>.*?</\1>",
+    re.IGNORECASE | re.DOTALL,
+)
+
 def isRich(htmlText: str) -> bool:
-    return _RICH_TAG_RE.search(htmlText) is not None
+    if not isinstance(htmlText, str):
+        return False
+    stripped = _CODE_BLOCK_RE.sub("", htmlText)
+    return _RICH_TAG_RE.search(stripped) is not None
 
 def findFileIds(htmlText: str) -> dict | None:
     if not isRich(htmlText): return None
+    stripped = _CODE_BLOCK_RE.sub("", htmlText)
     return {
-        "photo": list(set(re.findall(r"tg://photo\?id=([^'\">\s&]+)", htmlText))),
-        "document": list(set(re.findall(r"tg://document\?id=([^'\">\s&]+)", htmlText))),
-        "video": list(set(re.findall(r"tg://video\?id=([^'\">\s&]+)", htmlText))),
-        "audio": list(set(re.findall(r"tg://audio\?id=([^'\">\s&]+)", htmlText)))
+        "photo": list(set(re.findall(r"tg://photo\?id=([^'\">\s&]+)", stripped))),
+        "document": list(set(re.findall(r"tg://document\?id=([^'\">\s&]+)", stripped))),
+        "video": list(set(re.findall(r"tg://video\?id=([^'\">\s&]+)", stripped))),
+        "audio": list(set(re.findall(r"tg://audio\?id=([^'\">\s&]+)", stripped)))
     }
 
-_MEDIA_URL_RE = re.compile(r"tg://(photo|video|document|audio)\?id=([^'\">\s&]+)")
+_CODE_OR_MEDIA_RE = re.compile(
+    r"""(<(pre|code)(?:\s[^>]*)?>.*?</\2>)|(src\s*=\s*['"])tg://(photo|video|document|audio)\?id=([^'">\s&]+)(['"])""",
+    re.IGNORECASE | re.DOTALL,
+)
 _MEDIA_TYPES = {
     "photo": InputMediaPhoto,
     "video": InputMediaVideo,
@@ -62,12 +74,18 @@ _MEDIA_TYPES = {
 }
 
 def prepareRichMessage(htmlText: str) -> tuple[str, list[InputRichMessageMedia] | None]:
-    """Rewrite tg://<type>?id=<file_id> links to short valid IDs (<=64 chars) and build InputRichMessageMedia list."""
     id_map: dict[tuple[str, str], str] = {}
     media: list[InputRichMessageMedia] = []
 
     def _replace(match: re.Match[str]) -> str:
-        kind, file_id = match.group(1), match.group(2)
+        if match.group(1) is not None:
+            return match.group(1)
+        prefix, kind, file_id, suffix = (
+            match.group(3),
+            match.group(4).lower(),
+            match.group(5),
+            match.group(6),
+        )
         key = (kind, file_id)
         short_id = id_map.get(key)
         if short_id is None:
@@ -79,9 +97,9 @@ def prepareRichMessage(htmlText: str) -> tuple[str, list[InputRichMessageMedia] 
                     media=_MEDIA_TYPES[kind](media=file_id),
                 )
             )
-        return f"tg://{kind}?id={short_id}"
+        return f"{prefix}tg://{kind}?id={short_id}{suffix}"
 
-    rewritten = _MEDIA_URL_RE.sub(_replace, htmlText)
+    rewritten = _CODE_OR_MEDIA_RE.sub(_replace, htmlText)
     return rewritten, (media or None)
 
 def initMedia(htmlText: str) -> list | None:
