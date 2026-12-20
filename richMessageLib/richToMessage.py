@@ -89,10 +89,10 @@ def richToHtml(richMessage: RichMessage) -> str | None:
                 pass
 
 def encodePhoto(block: RichBlockPhoto) -> str | None:
-    return ("<figure>" if block.caption is not None else "") + f"<img src='tg://photo?id={block.photo[-1].file_id}'>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+    return ("<figure>" if block.caption is not None else "") + f"<img src='tg://photo?id={block.photo[-1].file_id}'{' tg-spoiler' if block.has_spoiler else ''}>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
 
 def encodeVideo(block: RichBlockVideo) -> str | None:
-    return ("<figure>" if block.caption is not None else "") + f"<video src='tg://video?id={block.video.file_id}'></video>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+    return ("<figure>" if block.caption is not None else "") + f"<video src='tg://video?id={block.video.file_id}'{' tg-spoiler' if block.has_spoiler else ''}></video>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
 
 def encodeAudio(block: RichBlockAudio) -> str | None:
     return ("<figure>" if block.caption is not None else "") + f"<audio src='tg://audio?id={block.audio.file_id}'></audio>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
@@ -103,9 +103,43 @@ def encodeDocument(block: RichBlockDocument) -> str | None:
 def encodeVoiceNote(block: RichBlockVoiceNote) -> str | None:
     return ("<figure>" if block.caption is not None else "") + f"<audio src='tg://audio?id={block.voice_note.file_id}'></audio>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
 
+def encodeAnimation(block: RichBlockAnimation) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<video src='tg://video?id={block.animation.file_id}'{' tg-spoiler' if block.has_spoiler else ''}></video>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+
+def encodeMap(block: RichBlockMap) -> str | None:
+    return ("<figure>" if block.caption is not None else "") + f"<tg-map lat='{block.location.latitude}' long='{block.location.longitude}' zoom='{block.zoom}'/>" + (encodeBlockCaption(block.caption) if block.caption is not None else "") + ("</figure>" if block.caption is not None else "")
+
 def encodeBlockCaption(block: RichBlockCaption | None) -> str | None:
     if block is None: return ""
     return "<figcaption>" + encodeParagraph(block.text) + (("<cite>" + encodeParagraph(block.credit) + "</cite>") if block.credit is not None else '') + "</figcaption>"
+
+def encodeButtons(buttons: list[RichMessageButton]) -> str | None:
+    buttonsList = []  
+
+    for button in buttons:
+        buttonType = "url" if button.url is not None else "callback_data" if button.callback_data is not None else "web_app" if button.web_app is not None else "login_url" if button.login_url is not None else "switch_inline_query" if button.switch_inline_query is not None else "switch_inline_query_current_chat" if button.switch_inline_query_current_chat is not None else "switch_inline_query_chosen_chat" if button.switch_inline_query_chosen_chat is not None else "copy_text" if button.copy_text is not None else "disabled"
+        match buttonType:
+            case "url":
+                buttonsList.append(f"<tg-button type='{buttonType}' url='{button.url}'{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "callback_data":
+                buttonsList.append(f"<tg-button type='{buttonType}' data='{button.callback_data}'{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "web_app":
+                buttonsList.append(f"<tg-button type='{buttonType}' url='{button.web_app.url}'{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "login_url":
+                buttonsList.append(f"<tg-button type='{buttonType}' url='{button.login_url.url}'{f' style=\'{button.style}\'' if button.style is not None else ''}{f' forward-text=\'{button.login_url.forward_text}\'' if button.login_url.forward_text is not None else ''}{' request-write-access' if (button.login_url.request_write_access is not None and button.login_url.request_write_access == True) else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "switch_inline_query":
+                buttonsList.append(f"<tg-button type='{buttonType}'{f' query=\'{button.switch_inline_query}\'' if button.switch_inline_query is not None else ''}{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "switch_inline_query_current_chat":
+                buttonsList.append(f"<tg-button type='{buttonType}'{f' query=\'{button.switch_inline_query_current_chat}\'' if button.switch_inline_query_current_chat is not None else ''}{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "switch_inline_query_chosen_chat":
+                buttonsList.append(f"<tg-button type='{buttonType}'{f' query=\'{button.switch_inline_query_chosen_chat.query}\'' if button.switch_inline_query_chosen_chat.query is not None else ''}{f' style=\'{button.style}\'' if button.style is not None else ''}{' allow-user-chats' if (button.switch_inline_query_chosen_chat.allow_user_chats is not None and button.switch_inline_query_chosen_chat.allow_user_chats == True) else ''}{' allow-bot-chats' if (button.switch_inline_query_chosen_chat.allow_bot_chats is not None and button.switch_inline_query_chosen_chat.allow_bot_chats == True) else ''}{' allow-group-chats' if (button.switch_inline_query_chosen_chat.allow_group_chats is not None and button.switch_inline_query_chosen_chat.allow_group_chats == True) else ''}{' allow-channel-chats' if (button.switch_inline_query_chosen_chat.allow_channel_chats is not None and button.switch_inline_query_chosen_chat.allow_channel_chats == True) else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "copy_text":
+                buttonsList.append(f"<tg-button type='{buttonType}' text='{button.copy_text.text}'{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case "disabled":
+                buttonsList.append(f"<tg-button type='{buttonType}'{f' style=\'{button.style}\'' if button.style is not None else ''}>" + encodeParagraph(button.text) + "</tg-button>")
+            case _:
+                pass
+    return "\n".join(buttonsList)
 
 def encodeBlocks(blocks) -> str:
     result = []
@@ -121,6 +155,8 @@ def encodeBlocks(blocks) -> str:
                 result.append("<hr/>")
             case RichBlockBlockQuotation():
                 result.append(f"<blockquote>" + encodeBlocks(block.blocks) + ("" if block.credit is None else ("<cite>" + encodeParagraph(block.credit) + "</cite>")) + "</blockquote>")
+            case RichBlockPullQuotation():
+                result.append(f"<aside>" + encodeParagraph(block.text) + ("" if block.credit is None else ("<cite>" + encodeParagraph(block.credit) + "</cite>")) + "</aside>")
             case RichBlockExpandableBlockQuotation():
                 result.append(f"<blockquote expandable>" + encodeBlocks(block.blocks) + ("" if block.credit is None else ("<cite>" + encodeParagraph(block.credit) + "</cite>")) + "</blockquote>")
             case RichBlockMathematicalExpression():
@@ -130,7 +166,7 @@ def encodeBlocks(blocks) -> str:
                 for row in block.cells:
                     cells = []
                     for cell in row:
-                        cells.append(f"<t{'d' if not cell.is_header else 'h'}{f' colspan="{cell.colspan}"' if cell.colspan is not None else ''}{f' rowspan="{cell.rowspan}"' if cell.rowspan is not None else ''}{f' valign="{cell.valign}"' if cell.valign is not None else ''}{f' align="{cell.align}"' if cell.align is not None else ''}>" + encodeParagraph(cell.text) + f"</t{'d' if not cell.is_header else 'h'}>")
+                        cells.append(f"<t{'d' if not cell.is_header else 'h'}{f' colspan=\'{cell.colspan}\'' if cell.colspan is not None else ''}{f' rowspan=\'{cell.rowspan}\'' if cell.rowspan is not None else ''}{f' valign=\'{cell.valign}\'' if cell.valign is not None else ''}{f' align=\'{cell.align}\'' if cell.align is not None else ''}>" + encodeParagraph(cell.text) + f"</t{'d' if not cell.is_header else 'h'}>")
                     cellRows.append("<tr>" + " ".join(cells) + "</tr>")
                 result.append(f"<table{' compact' if block.is_compact else ''}{' bordered' if block.is_bordered else ''}{' striped' if block.is_striped else ''}>\n" + "\n".join(cellRows) + "</table>")
             case RichBlockAnchor():
@@ -142,7 +178,7 @@ def encodeBlocks(blocks) -> str:
                     if not typeEdited:
                         listType = "ol" if sourceItem.type is not None else "ul"
                         typeEdited = True
-                    items.append("<li>" + (f"<input type='checkbox'{' checked' if sourceItem.is_checked else ''}" if sourceItem.has_checkbox else '') + encodeBlocks(sourceItem.blocks) + "</li>")
+                    items.append("<li>" + (f"<input type='checkbox'{' checked' if sourceItem.is_checked else ''}>" if sourceItem.has_checkbox else '') + encodeBlocks(sourceItem.blocks) + "</li>")
                 result.append(f"<{listType}>" + "\n".join(items) + f"</{listType}>")
             case RichBlockPhoto():
                 result.append(encodePhoto(block))
@@ -154,6 +190,22 @@ def encodeBlocks(blocks) -> str:
                 result.append(encodeDocument(block))
             case RichBlockVoiceNote():
                 result.append(encodeVoiceNote(block))
+            case RichBlockAnimation():
+                result.append(encodeAnimation(block))
+            case RichBlockFooter():
+                result.append("<footer>" + encodeParagraph(block.text) + "</footer>")
+            case RichBlockMap():
+                result.append(encodeMap(block))
+            case RichBlockThinking():
+                result.append("<tg-thinking>" + encodeParagraph(block.text) + "</tg-thinking>")
+            case RichBlockPreformatted():
+                result.append("<pre>" + (f"<code class='{block.language}'>" if block.language else "") + encodeParagraph(block.text) + ("</code>" if block.language else "") + "</pre>")
+            case RichBlockCollage():
+                result.append("<tg-collage>" + encodeBlocks(block.blocks) + encodeBlockCaption(block.caption) + "</tg-collage>")
+            case RichBlockSlideshow():
+                result.append("<tg-slideshow>" + encodeBlocks(block.blocks) + encodeBlockCaption(block.caption) + "</tg-slideshow>")
+            case RichBlockButtons():
+                result.append(f"<tg-button-row{f' align=\'{block.align}\'' if block.align is not None else ''}>" + encodeButtons(RichBlockButtons.buttons) + "</tg-button-row>")
             case _:
                 pass
     return "\n".join(result)
@@ -291,6 +343,9 @@ def encodeParagraph(blocks) -> str | None:
                         currentBlock = currentBlock.text
                         stopEncoding = True
                     else: currentBlock = currentBlock.text
+                case RichTextButton():
+                    localResult = localResult.replace("{text}", encodeButtons([currentBlock.button]))
+                    stopEncoding = True
                 case str():
                     localResult = localResult.replace("{text}", html.quote(currentBlock))
                     stopEncoding = True
