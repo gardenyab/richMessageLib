@@ -1,6 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "richMessagelib"
-version = "0.1.0"
+version = "1.0.0"
+description = "Telegram Rich Messages support for aiogram"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-or-later" }
 dependencies = [
-    "aiogram"
+    "aiogram>=3.34.0",
 ]
+
+[tool.setuptools.packages.find]
+include = ["richMessageLib*"]

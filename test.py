@@ -1,4 +1,4 @@
-from aiogram.types import Audio, Document, Location, PhotoSize, Video
+from aiogram.types import Audio, Document, Location, PhotoSize, RichBlockListItem, RichBlockTableCell, Video
 
 from richMessageLib.richToMessage import *
 
