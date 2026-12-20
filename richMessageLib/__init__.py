@@ -53,40 +53,41 @@ def findFileIds(htmlText: str) -> dict | None:
         "audio": list(set(re.findall(r"tg://audio\?id=([^'\">\s&]+)", htmlText)))
     }
 
+_MEDIA_URL_RE = re.compile(r"tg://(photo|video|document|audio)\?id=([^'\">\s&]+)")
+_MEDIA_TYPES = {
+    "photo": InputMediaPhoto,
+    "video": InputMediaVideo,
+    "document": InputMediaDocument,
+    "audio": InputMediaAudio,
+}
+
+def prepareRichMessage(htmlText: str) -> tuple[str, list[InputRichMessageMedia] | None]:
+    """Rewrite tg://<type>?id=<file_id> links to short valid IDs (<=64 chars) and build InputRichMessageMedia list."""
+    id_map: dict[tuple[str, str], str] = {}
+    media: list[InputRichMessageMedia] = []
+
+    def _replace(match: re.Match[str]) -> str:
+        kind, file_id = match.group(1), match.group(2)
+        key = (kind, file_id)
+        short_id = id_map.get(key)
+        if short_id is None:
+            short_id = f"m{len(id_map)}"
+            id_map[key] = short_id
+            media.append(
+                InputRichMessageMedia(
+                    id=short_id,
+                    media=_MEDIA_TYPES[kind](media=file_id),
+                )
+            )
+        return f"tg://{kind}?id={short_id}"
+
+    rewritten = _MEDIA_URL_RE.sub(_replace, htmlText)
+    return rewritten, (media or None)
+
 def initMedia(htmlText: str) -> list | None:
-    media = []
-    fileIds = findFileIds(htmlText)
-    if fileIds is None: media = None
-    else:
-        for i in fileIds["photo"]:
-            media.append(
-                InputRichMessageMedia(
-                    id=i,
-                    media=InputMediaPhoto(media=i)
-                )
-            )
-        for i in fileIds["video"]:
-            media.append(
-                InputRichMessageMedia(
-                    id=i,
-                    media=InputMediaVideo(media=i)
-                )
-            )
-        for i in fileIds["document"]:
-            media.append(
-                InputRichMessageMedia(
-                    id=i,
-                    media=InputMediaDocument(media=i)
-                )
-            )
-        for i in fileIds["audio"]:
-            media.append(
-                InputRichMessageMedia(
-                    id=i,
-                    media=InputMediaAudio(media=i)
-                )
-            )
-        if not media: media = None
+    if not isRich(htmlText):
+        return None
+    _, media = prepareRichMessage(htmlText)
     return media
 
 def _html_text(self) -> str:
@@ -148,7 +149,7 @@ def _reply(
     )
 
     if isRich(text):
-        media = initMedia(text)
+        html_text, media = prepareRichMessage(text)
         return SendRichMessage(
                 chat_id=self.chat.id,
                 message_thread_id=self.message_thread_id if self.is_topic_message else None,
@@ -158,7 +159,7 @@ def _reply(
                 ),
                 reply_parameters=self.as_reply_parameters(),
                 ephemeral_message_parameters=self.as_ephemeral_message_parameters(),
-                rich_message=InputRichMessage(html=text, media=media),
+                rich_message=InputRichMessage(html=html_text, media=media),
                 disable_notification=disable_notification,
                 protect_content=protect_content,
                 allow_paid_broadcast=allow_paid_broadcast,
@@ -249,10 +250,10 @@ async def _send_message(
     """
 
     if isRich(text):
-        media = initMedia(text)
+        html_text, media = prepareRichMessage(text)
         call = SendRichMessage(
             chat_id=chat_id,
-            rich_message=InputRichMessage(html=text, media=media),
+            rich_message=InputRichMessage(html=html_text, media=media),
             business_connection_id=business_connection_id,
             message_thread_id=message_thread_id,
             direct_messages_topic_id=direct_messages_topic_id,
