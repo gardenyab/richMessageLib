@@ -223,4 +223,3 @@ __marimo__/
 .streamlit/secrets.toml
 res*.txt
 requirements.txt
-test.py
