@@ -24,7 +24,7 @@ richMessageLib.init()
 ```
 
 After that:
-- `Bot.send_message(...)` and `Message.reply(...)` automatically detect Rich Message HTML tags and send it.
+- `Bot.send_message(...)`, `Message.edit_text(...)` and `Message.reply(...)` automatically detect Rich Message HTML tags and send it.
 - `Message.html_text` returns HTML generated from `message.rich_message` if available; otherwise it falls back to standard `aiogram` behavior.
 
 ## Example
