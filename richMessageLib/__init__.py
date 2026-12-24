@@ -356,7 +356,7 @@ def _edit_text(
 
     if isRich(text):
         html_text, media = prepareRichMessage(text)
-        rich_message = InputRichMessage(html_text, media=media)
+        rich_message = InputRichMessage(html=html_text, media=media)
 
     return EditMessageText(
         chat_id=self.chat.id,
@@ -410,7 +410,7 @@ async def _edit_message_text(
 
     if isRich(text):
         html_text, media = prepareRichMessage(text)
-        rich_message = InputRichMessage(html_text, media=media)
+        rich_message = InputRichMessage(html=html_text, media=media)
     
     call = EditMessageText(
         text=text if rich_message == None else None,
