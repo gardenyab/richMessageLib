@@ -373,8 +373,63 @@ def _edit_text(
         **kwargs,
     ).as_(self._bot)
 
+async def _edit_message_text(
+    self,
+    text: str | None = None,
+    business_connection_id: str | None = None,
+    chat_id: ChatIdUnion | None = None,
+    message_id: int | None = None,
+    inline_message_id: str | None = None,
+    parse_mode: str | Default | None = Default("parse_mode"),
+    entities: list[MessageEntity] | None = None,
+    link_preview_options: LinkPreviewOptions | Default | None = Default("link_preview"),
+    reply_markup: InlineKeyboardMarkup | None = None,
+    rich_message: InputRichMessage | None = None,
+    disable_web_page_preview: bool | Default | None = Default("link_preview_is_disabled"),
+    request_timeout: int | None = None,
+) -> Message | bool:
+    """
+    Use this method to edit text, rich and `game <https://core.telegram.org/bots/api#games>`_ messages. On success, if the edited message is not an inline message, the edited :class:`aiogram.types.message.Message` is returned, otherwise :code:`True` is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within **48 hours** from the time they were sent.
+
+    Source: https://core.telegram.org/bots/api#editmessagetext
+
+    :param text: New text of the message, 1-4096 characters after entity parsing; required if *rich_message* isn't specified
+    :param business_connection_id: Unique identifier of the business connection on behalf of which the message to be edited was sent
+    :param chat_id: Required if *inline_message_id* is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format :code:`@username`.
+    :param message_id: Required if *inline_message_id* is not specified. Identifier of the message to edit.
+    :param inline_message_id: Required if *chat_id* and *message_id* are not specified. Identifier of the inline message.
+    :param parse_mode: Mode for parsing entities in the message text. See `formatting options <https://core.telegram.org/bots/api#formatting-options>`_ for more details.
+    :param entities: A JSON-serialized list of special entities that appear in message text, which can be specified instead of *parse_mode*
+    :param link_preview_options: Link preview generation options for the message
+    :param reply_markup: A JSON-serialized object for an `inline keyboard <https://core.telegram.org/bots/features#inline-keyboards>`_
+    :param rich_message: New rich content of the message; required if *text* isn't specified. Direct upload of new files and explicit upload of files by a URL isn't supported when an inline message is edited.
+    :param disable_web_page_preview: Disables link previews for links in this message
+    :param request_timeout: Request timeout
+    :return: Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within **48 hours** from the time they were sent.
+    """
+
+    if isRich(text):
+        html_text, media = prepareRichMessage(text)
+        rich_message = InputRichMessage(html_text, media=media)
+    
+    call = EditMessageText(
+        text=text if rich_message == None else None,
+        business_connection_id=business_connection_id,
+        chat_id=chat_id,
+        message_id=message_id,
+        inline_message_id=inline_message_id,
+        parse_mode=parse_mode,
+        entities=entities,
+        link_preview_options=link_preview_options,
+        reply_markup=reply_markup,
+        rich_message=rich_message,
+        disable_web_page_preview=disable_web_page_preview,
+    )
+    return await self(call, request_timeout=request_timeout)
+
 def init():
     Message.reply = _reply
     Message.html_text = property(_html_text)
     Message.edit_text = _edit_text
     Bot.send_message = _send_message
+    Bot.edit_message_text = _edit_message_text
