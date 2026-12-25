@@ -181,7 +181,7 @@ def encodeButtons(buttons: list[RichMessageButton]) -> str:
 
         buttonsList.append(f"<tg-button {attrs}>{label}</tg-button>")
 
-    return "\n".join(buttonsList)
+    return "\n".join(buttonsList) + "\n"
 
 
 def encodeBlocks(blocks) -> str:
@@ -253,7 +253,7 @@ def encodeBlocks(blocks) -> str:
                     else ""
                 )
                 result.append(
-                    f"<table{table_attrs}>{caption}\n" + "\n".join(cellRows) + "</table>"
+                    f"<table{table_attrs}>{caption}\n" + "\n".join(cellRows) + "\n" + "</table>"
                 )
             case RichBlockAnchor():
                 result.append(f"<a name='{_attr(block.name)}'></a>")
@@ -284,7 +284,7 @@ def encodeBlocks(blocks) -> str:
                             f"<li{li_attrs}>{checkbox}{encodeBlocks(sourceItem.blocks)}</li>"
                         )
                     result.append(
-                        f"<{list_tag}{list_attrs}>" + "\n".join(items) + f"</{list_tag}>"
+                        f"<{list_tag}{list_attrs}>" + "\n".join(items) + "\n" + f"</{list_tag}>"
                     )
             case RichBlockPhoto():
                 result.append(encodePhoto(block))
